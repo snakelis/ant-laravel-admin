@@ -52,6 +52,12 @@ pnpm dev
 
 SPA 先访问 `/sanctum/csrf-cookie` 再登录，使用 HttpOnly Session Cookie，不在 localStorage 保存认证状态。跨域时 CORS 精确允许前端 Origin，Sanctum 配置对应 host/port；生产不公开 Telescope 和 API 文档。
 
+默认只允许邮箱登录，创建用户时邮箱必填。在私有 `api/.env` 设置 `FOUNDATION_USERNAME_LOGIN=true` 后，登录页支持账号或邮箱，用户管理及管理员创建命令允许只填写账号；邮箱与账号至少保留一个。开关由后端控制，前端通过公开的 `GET /api/v1/auth/options` 读取，不需要单独配置前端环境变量。配置有缓存时重新执行 `php artisan config:cache`，并重启常驻服务。
+
+账号是独立的 `username` 字段，与姓名 `name` 分开；长度为 3–64 位，仅允许字母、数字、下划线、点和短横线，以字母或数字开头，不允许 `@`，避免与邮箱混淆。账号和邮箱分别唯一；默认 MySQL 排序规则下不区分大小写。开启账号登录时，同一用户的账号和邮箱共用每分钟 5 次的登录额度，同时保留每 IP 每分钟 30 次限制。关闭选项前，必须先为仅有账号的用户补齐邮箱，否则这些用户将无法登录。
+
+新客户端向 `POST /api/v1/auth/login` 提交 `login`、`password` 和可选的 `remember`；旧客户端仍可提交 `email`、`password` 和 `remember`，两种标识参数不能同时提交。登录和用户响应增加可空的 `username`，仅有账号的用户其 `email` 为 `null`，业务代码使用邮箱前应处理空值。升级步骤见[业务扩展与框架升级](extension-upgrade.md#从-v10x-升级并启用账号登录)。
+
 菜单只控制导航，接口通过 `auth:sanctum`、`can` 和 Policy 授权。响应采用统一 `success/code/message/data/meta` 信封，分页位于 `meta.pagination`；组件只能使用受控注册表。
 
 管理员命令、用户 API 和表单统一密码策略：默认至少 12 位，含大小写、数字、符号，上限 255 位。业务可在私有 `.env` 配置 `FOUNDATION_PASSWORD_MIN_LENGTH`、`FOUNDATION_PASSWORD_MIXED_CASE`、`FOUNDATION_PASSWORD_NUMBERS`、`FOUNDATION_PASSWORD_SYMBOLS`。规则影响新设密码，不否定已有登录密码。

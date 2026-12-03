@@ -48,7 +48,7 @@ class CreateAdministratorTest extends TestCase
     {
         $this->seed(RbacSeeder::class);
         $user = User::factory()->create(['email' => 'existing@example.com']);
-        $original = $user->getAttributes();
+        $original = $user->refresh()->getAttributes();
         $this->artisan('foundation:create-admin')
             ->expectsQuestion('管理员姓名', 'Replacement')
             ->expectsQuestion('管理员邮箱', 'existing@example.com')
@@ -80,5 +80,22 @@ class CreateAdministratorTest extends TestCase
         Role::query()->create(['name' => 'super-admin', 'guard_name' => 'web']);
         $this->artisan('foundation:create-admin', ['--no-interaction' => true])->assertFailed();
         $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_command_can_create_an_administrator_without_an_email_when_enabled(): void
+    {
+        config(['foundation.username_login' => true]);
+        $this->seed(RbacSeeder::class);
+        $this->artisan('foundation:create-admin')
+            ->expectsQuestion('管理员姓名', 'Administrator')
+            ->expectsQuestion('管理员邮箱', '')
+            ->expectsQuestion('管理员账号（邮箱与账号至少填写一个）', 'admin')
+            ->expectsQuestion('密码（至少 12 位，包含大小写字母、数字和符号）', 'Test-only-Secure42!')
+            ->expectsQuestion('再次输入密码', 'Test-only-Secure42!')
+            ->assertSuccessful();
+        $user = User::where('username', 'admin')->firstOrFail();
+        $this->assertNull($user->email);
+        $this->assertTrue($user->hasRole('super-admin'));
+        $this->assertTrue(Hash::check('Test-only-Secure42!', $user->password));
     }
 }

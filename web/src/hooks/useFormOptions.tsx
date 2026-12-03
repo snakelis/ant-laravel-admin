@@ -1,7 +1,7 @@
 import { Alert, Button } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 
-export function useFormOptions<T>(loader: () => Promise<T>, open: boolean) {
+export function useFormOptions<T>(loader: () => Promise<T>, open: boolean, errorTitle = '选项加载失败，暂时无法保存') {
   const [data, setData] = useState<T>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
@@ -30,7 +30,7 @@ export function useFormOptions<T>(loader: () => Promise<T>, open: boolean) {
     <Alert
       type="error"
       showIcon
-      title="选项加载失败，暂时无法保存"
+      title={errorTitle}
       action={
         <Button size="small" onClick={retry}>
           重试

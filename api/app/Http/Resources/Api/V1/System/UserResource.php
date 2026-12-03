@@ -21,6 +21,7 @@ class UserResource extends JsonResource
             'id' => $this->id,
             'capabilities' => $this->when($request->routeIs('api.v1.users.*'), fn () => app(RecordCapabilities::class)->user($request->user(), $this->resource)),
             'name' => $this->name,
+            'username' => $this->username,
             'email' => $this->email,
             'email_verified_at' => $this->email_verified_at?->toJSON(),
             'created_at' => $this->created_at?->toJSON(),

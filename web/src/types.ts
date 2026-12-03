@@ -45,7 +45,8 @@ export interface User {
   capabilities?: RecordCapabilities;
   id: number;
   name: string;
-  email: string;
+  username: string | null;
+  email: string | null;
   email_verified_at?: string | null;
   created_at?: string | null;
   updated_at?: string | null;
@@ -136,7 +137,8 @@ export interface PageResult<T> {
 
 export interface UserPayload {
   name: string;
-  email: string;
+  username?: string | null;
+  email: string | null;
   password?: string;
   role_ids?: number[];
 }
@@ -189,4 +191,8 @@ export interface PasswordPolicy {
   numbers: boolean;
   symbols: boolean;
   description: string;
+}
+
+export interface LoginOptions {
+  username_login: boolean;
 }

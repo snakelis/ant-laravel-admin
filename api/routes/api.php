@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Api\V1\Auth\LoginOptionsController;
 use App\Http\Controllers\Api\V1\CurrentUserController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\System\ManagementOptionsController;
@@ -14,6 +15,7 @@ Route::prefix('v1')
     ->name('api.v1.')
     ->group(function (): void {
         Route::get('health', HealthController::class)->name('health');
+        Route::get('auth/options', LoginOptionsController::class)->name('auth.options');
         Route::post('auth/login', [AuthenticatedSessionController::class, 'store'])
             ->middleware('throttle:login')->name('auth.login');
 

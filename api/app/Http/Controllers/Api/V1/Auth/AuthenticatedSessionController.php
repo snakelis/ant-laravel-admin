@@ -15,13 +15,15 @@ class AuthenticatedSessionController
     #[OA\Post(
         path: '/auth/login',
         operationId: 'login',
-        description: '登录前应先访问 /sanctum/csrf-cookie 获取 CSRF Cookie。',
+        description: '登录前应先访问 /sanctum/csrf-cookie 获取 CSRF Cookie。login 接受邮箱；开启 FOUNDATION_USERNAME_LOGIN 后也接受账号。旧客户端仍可提交 email，login 和 email 不能同时提交。',
         tags: ['Auth'],
         requestBody: new OA\RequestBody(
             required: true,
             content: new OA\JsonContent(
-                required: ['email', 'password'],
+                required: ['password'],
+                oneOf: [new OA\Schema(required: ['login']), new OA\Schema(required: ['email'])],
                 properties: [
+                    new OA\Property(property: 'login', type: 'string', example: 'admin'),
                     new OA\Property(property: 'email', type: 'string', format: 'email', example: 'admin@example.com'),
                     new OA\Property(property: 'password', type: 'string', format: 'password', example: 'password'),
                     new OA\Property(property: 'remember', type: 'boolean', example: false),

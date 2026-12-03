@@ -19,7 +19,8 @@ import { formatDateTime, roleNames } from '../../utils/format';
 
 interface UserFormValues extends Record<string, unknown> {
   name: string;
-  email: string;
+  username?: string | null;
+  email?: string | null;
   password?: string;
   role_ids?: number[];
 }
@@ -27,7 +28,8 @@ interface UserFormValues extends Record<string, unknown> {
 const toPayload = (values: UserFormValues, editing: boolean): UserPayload => {
   const payload: UserPayload = {
     name: values.name,
-    email: values.email,
+    email: values.email?.trim() || null,
+    ...(values.username !== undefined ? { username: values.username?.trim() || null } : {}),
     role_ids: values.role_ids ?? [],
   };
 
@@ -48,6 +50,7 @@ export const SystemUserPage = () => {
   const options = useFormOptions(managementOptionsApi.userForm, modalOpen);
   const roles = options.data?.roles ?? [];
   const passwordPolicy = options.data?.passwordPolicy;
+  const usernameLogin = options.data?.loginOptions.username_login ?? false;
   const availableRoleIds = new Set(roles.map((role) => role.id));
   const retainedRoles = (editing?.roles ?? []).filter(
     (role) => !availableRoleIds.has(role.id),
@@ -61,10 +64,11 @@ export const SystemUserPage = () => {
       title: '关键词',
       dataIndex: 'search',
       hideInTable: true,
-      fieldProps: { placeholder: '输入名称、标题或编码' },
+      fieldProps: { placeholder: '输入姓名、账号或邮箱' },
     },
     { title: 'ID', dataIndex: 'id', width: 80, search: false },
     { title: '姓名', dataIndex: 'name', search: false, ellipsis: true },
+    { title: '账号', dataIndex: 'username', search: false, ellipsis: true },
     { title: '邮箱', dataIndex: 'email', search: false, ellipsis: true },
     {
       title: '角色',
@@ -198,7 +202,7 @@ export const SystemUserPage = () => {
           try {
             if (editing) {
               await userApi.update(editing.id, {
-                ...toPayload(values, true),
+                ...toPayload({ ...values, username: usernameLogin ? values.username ?? null : undefined }, true),
                 role_ids: [
                   ...new Set([
                     ...(values.role_ids ?? []),
@@ -207,7 +211,7 @@ export const SystemUserPage = () => {
                 ],
               });
             } else {
-              await userApi.create(toPayload(values, false));
+              await userApi.create(toPayload({ ...values, username: usernameLogin ? values.username ?? null : undefined }, false));
             }
             dirty.current = false;
             message.success('保存成功。');
@@ -226,10 +230,32 @@ export const SystemUserPage = () => {
           label="姓名"
           rules={[{ required: true, message: '请输入姓名' }]}
         />
+        {usernameLogin ? (
+          <ProFormText
+            name="username"
+            label="账号"
+            dependencies={['email']}
+            extra="账号与邮箱至少填写一个；账号为 3–64 位字母、数字、下划线、点或短横线，以字母或数字开头。"
+            rules={[
+              ({ getFieldValue }) => ({
+                required: !getFieldValue('email')?.trim(),
+                message: '请输入账号或邮箱',
+              }),
+              { pattern: /^[a-zA-Z0-9][a-zA-Z0-9_.-]{2,63}$/, message: '账号格式不正确' },
+            ]}
+          />
+        ) : null}
         <ProFormText
           name="email"
           label="邮箱"
-          rules={[{ required: true, message: '请输入邮箱' }, { type: 'email' }]}
+          dependencies={['username']}
+          rules={[
+            ({ getFieldValue }) => ({
+              required: !usernameLogin || !getFieldValue('username')?.trim(),
+              message: usernameLogin ? '请输入账号或邮箱' : '请输入邮箱',
+            }),
+            { type: 'email' },
+          ]}
         />
         <ProFormText.Password
           name="password"

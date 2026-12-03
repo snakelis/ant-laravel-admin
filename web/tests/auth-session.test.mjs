@@ -55,6 +55,24 @@ const response = (status, data = null) => new Response(JSON.stringify({
   success: status < 400, code: status < 400 ? 'ok' : 'test_error', message: 'Test response', data,
 }), { status });
 
+test('登录选项来自后端，账号登录仍先获取 CSRF Cookie 且不改变提交的标识', async () => {
+  const calls = [];
+  const profile = { user: { id: 1, username: 'operator', email: null }, roles: [], permissions: [], menus: [] };
+  const app = harness(async (url, init) => {
+    calls.push({ url: String(url), init });
+    if (String(url).endsWith('/auth/options')) return response(200, { username_login: true });
+    if (String(url).endsWith('/sanctum/csrf-cookie')) return new Response(null, { status: 204 });
+    return response(200, profile);
+  });
+  assert.equal((await app.api.authApi.options()).username_login, true);
+  const result = await app.api.authApi.login({ login: 'operator', password: 'test-only', remember: true });
+  assert.equal(result.user.email, null);
+  assert(calls[1].url.endsWith('/sanctum/csrf-cookie'));
+  assert(calls[2].url.endsWith('/auth/login'));
+  assert.deepEqual(JSON.parse(calls[2].init.body), { login: 'operator', password: 'test-only', remember: true });
+  assert.equal(calls[2].init.credentials, 'include');
+});
+
 test('加载成功返回当前用户，401 返回未登录且不重复跳转', async () => {
   const profile = { user: { id: 1 }, roles: [], permissions: [], menus: [] };
   const success = harness(async () => response(200, profile));

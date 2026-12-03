@@ -18,8 +18,12 @@ class LoginRequest extends FormRequest
      */
     public function rules(): array
     {
+        $usesLogin = $this->exists('login');
+        $usernameEnabled = (bool) config('foundation.username_login', false);
+
         return [
-            'email' => ['required', 'string', 'email:rfc', 'max:255'],
+            'login' => [$usesLogin ? 'required' : 'sometimes', 'string', ...($usernameEnabled ? [] : ['email:rfc']), 'max:255'],
+            'email' => [$usesLogin ? 'prohibited' : 'required', 'string', 'email:rfc', 'max:255'],
             'password' => ['required', 'string', 'max:4096'],
             'remember' => ['sometimes', 'boolean'],
         ];
@@ -30,12 +34,16 @@ class LoginRequest extends FormRequest
      */
     public function authenticate(): void
     {
-        if (Auth::guard('web')->attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+        $key = $this->exists('login') ? 'login' : 'email';
+        $login = $this->string($key)->toString();
+        $column = config('foundation.username_login', false) && ! str_contains($login, '@') ? 'username' : 'email';
+
+        if (Auth::guard('web')->attempt([$column => $login, 'password' => $this->input('password')], $this->boolean('remember'))) {
             return;
         }
 
         throw ValidationException::withMessages([
-            'email' => __('auth.failed'),
+            $key => __('auth.failed'),
         ]);
     }
 }

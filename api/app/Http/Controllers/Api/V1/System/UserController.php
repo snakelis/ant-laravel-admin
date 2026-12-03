@@ -6,11 +6,13 @@ use App\Http\Requests\Api\V1\System\UserStoreRequest;
 use App\Http\Requests\Api\V1\System\UserUpdateRequest;
 use App\Http\Resources\Api\V1\System\UserResource;
 use App\Models\User;
+use App\Services\Auth\LoginSettings;
 use App\Services\Rbac\GrantAuthorization;
 use App\Support\Api\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use OpenApi\Attributes as OA;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -27,6 +29,7 @@ class UserController
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($query) use ($search): void {
                     $query->where('name', 'like', "%{$search}%")
+                        ->orWhere('username', 'like', "%{$search}%")
                         ->orWhere('email', 'like', "%{$search}%");
                 });
             })
@@ -39,7 +42,7 @@ class UserController
         );
     }
 
-    #[OA\Post(path: '/users', operationId: 'createUser', security: [['sanctumSession' => []]], tags: ['Users'], responses: [new OA\Response(response: 201, description: 'Created', content: new OA\JsonContent(ref: '#/components/schemas/ApiSuccessEnvelope')), new OA\Response(response: 422, description: 'Validation error', content: new OA\JsonContent(ref: '#/components/schemas/ApiErrorEnvelope'))])]
+    #[OA\Post(path: '/users', operationId: 'createUser', security: [['sanctumSession' => []]], tags: ['Users'], requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(allOf: [new OA\Schema(ref: '#/components/schemas/UserWrite'), new OA\Schema(required: ['name', 'password'])])), responses: [new OA\Response(response: 201, description: 'Created', content: new OA\JsonContent(ref: '#/components/schemas/ApiSuccessEnvelope')), new OA\Response(response: 422, description: 'Validation error', content: new OA\JsonContent(ref: '#/components/schemas/ApiErrorEnvelope'))])]
     public function store(UserStoreRequest $request, GrantAuthorization $grantAuthorization): JsonResponse
     {
         $user = DB::transaction(function () use ($request, $grantAuthorization): User {
@@ -69,7 +72,7 @@ class UserController
         return ApiResponse::success(UserResource::make($user->load('roles.permissions')));
     }
 
-    #[OA\Patch(path: '/users/{user}', operationId: 'updateUser', security: [['sanctumSession' => []]], tags: ['Users'], parameters: [new OA\Parameter(name: 'user', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))], responses: [new OA\Response(response: 200, description: 'OK', content: new OA\JsonContent(ref: '#/components/schemas/ApiSuccessEnvelope')), new OA\Response(response: 422, description: 'Validation error', content: new OA\JsonContent(ref: '#/components/schemas/ApiErrorEnvelope'))])]
+    #[OA\Patch(path: '/users/{user}', operationId: 'updateUser', security: [['sanctumSession' => []]], tags: ['Users'], parameters: [new OA\Parameter(name: 'user', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))], requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/UserWrite')), responses: [new OA\Response(response: 200, description: 'OK', content: new OA\JsonContent(ref: '#/components/schemas/ApiSuccessEnvelope')), new OA\Response(response: 422, description: 'Validation error', content: new OA\JsonContent(ref: '#/components/schemas/ApiErrorEnvelope'))])]
     public function update(UserUpdateRequest $request, User $user, GrantAuthorization $grantAuthorization): JsonResponse
     {
         DB::transaction(function () use ($request, $user, $grantAuthorization): void {
@@ -82,6 +85,9 @@ class UserController
                 ? $grantAuthorization->rolesSynchronizableBy($request->user(), $lockedUser, $request->input('role_ids', []))
                 : collect();
             $data = $request->safe()->except('role_ids');
+
+            // 在行锁内再次验证合并后的登录标识，防止并发请求分别清空邮箱和账号。
+            Validator::make($data, app(LoginSettings::class)->identityRules($data, $lockedUser))->validate();
 
             if (array_key_exists('password', $data) && $data['password'] === null) {
                 unset($data['password']);

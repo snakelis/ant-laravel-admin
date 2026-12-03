@@ -39,6 +39,7 @@ class BuildCurrentUserProfile
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,
+                'username' => $user->username,
                 'email' => $user->email,
                 'email_verified_at' => $user->email_verified_at?->toJSON(),
                 'created_at' => $user->created_at?->toJSON(),

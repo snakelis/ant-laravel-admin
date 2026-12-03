@@ -1,5 +1,6 @@
 import type {
   CurrentUser,
+  LoginOptions,
   PasswordPolicy,
   MenuItem,
   MenuPayload,
@@ -28,7 +29,10 @@ const toPageResult = <T>(items: T[], total?: number): PageResult<T> => ({
 });
 
 export const authApi = {
-  async login(payload: { email: string; password: string; remember?: boolean }): Promise<CurrentUser> {
+  options(): Promise<LoginOptions> {
+    return request<LoginOptions>('/auth/options', { skipAuthRedirect: true });
+  },
+  async login(payload: ({ login: string; email?: never } | { email: string; login?: never }) & { password: string; remember?: boolean }): Promise<CurrentUser> {
     await ensureCsrfCookie();
     return request<CurrentUser, typeof payload>('/auth/login', {
       method: 'POST',
@@ -120,11 +124,12 @@ export const menuApi = {
 
 export const managementOptionsApi = {
   userForm: async () => {
-    const [roles, passwordPolicy] = await Promise.all([
+    const [roles, passwordPolicy, loginOptions] = await Promise.all([
       request<Pick<Role, 'id' | 'name'>[]>('/management-options/user-roles'),
       request<PasswordPolicy>('/management-options/user-password-policy'),
+      authApi.options(),
     ]);
-    return { roles, passwordPolicy };
+    return { roles, passwordPolicy, loginOptions };
   },
   roles: () => request<Pick<Role, 'id' | 'name'>[]>('/management-options/user-roles'),
   permissionTree: () => request<PermissionTreeNode[]>('/management-options/role-permissions'),

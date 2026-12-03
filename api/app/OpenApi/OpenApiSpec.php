@@ -79,13 +79,32 @@ use OpenApi\Attributes as OA;
     ]
 )]
 #[OA\Schema(
+    schema: 'LoginOptions',
+    type: 'object',
+    required: ['username_login'],
+    properties: [new OA\Property(property: 'username_login', type: 'boolean', example: false)]
+)]
+#[OA\Schema(
+    schema: 'UserWrite',
+    description: '新建时 name 和 password 必填，编辑时只提交要修改的字段。默认 email 必填且禁止设置 username；开启账号登录后，两者至少保留一个。username 与 email 分别唯一，空值使用 null；清空最后一个登录标识会被拒绝。',
+    type: 'object',
+    properties: [
+        new OA\Property(property: 'name', type: 'string', maxLength: 255),
+        new OA\Property(property: 'username', type: 'string', nullable: true, pattern: '^[a-zA-Z0-9][a-zA-Z0-9_.-]{2,63}$'),
+        new OA\Property(property: 'email', type: 'string', format: 'email', nullable: true, maxLength: 255),
+        new OA\Property(property: 'password', type: 'string', format: 'password', maxLength: 255),
+        new OA\Property(property: 'role_ids', type: 'array', items: new OA\Items(type: 'integer')),
+    ]
+)]
+#[OA\Schema(
     schema: 'User',
     type: 'object',
     properties: [
         new OA\Property(property: 'capabilities', ref: '#/components/schemas/RecordCapabilities'),
         new OA\Property(property: 'id', type: 'integer', example: 1),
         new OA\Property(property: 'name', type: 'string', example: 'Administrator'),
-        new OA\Property(property: 'email', type: 'string', format: 'email', example: 'admin@example.com'),
+        new OA\Property(property: 'username', type: 'string', nullable: true, pattern: '^[a-zA-Z0-9][a-zA-Z0-9_.-]{2,63}$', example: 'admin'),
+        new OA\Property(property: 'email', type: 'string', format: 'email', nullable: true, example: 'admin@example.com'),
         new OA\Property(property: 'email_verified_at', type: 'string', format: 'date-time', nullable: true),
         new OA\Property(property: 'created_at', type: 'string', format: 'date-time', nullable: true),
         new OA\Property(property: 'updated_at', type: 'string', format: 'date-time', nullable: true),
